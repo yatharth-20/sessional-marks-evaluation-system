@@ -1,0 +1,16 @@
+StudentID,StudentName,Email,Attendance,AssignmentsSubmitted,CurrentMarksOutOf75
+230211178,Yatharth Verma,vermayath2023@gmail.com,70,5,65
+S101,Aarav Sharma,aarav.sharma@geu.ac.in,85,5,65
+S102,Diya Mehta,diya.mehta@geu.ac.in,95,5,72
+S103,Rohan Negi,rohan.negi@geu.ac.in,92,4,63
+S104,Ananya Bisht,ananya.bisht@geu.ac.in,76,4,56
+S105,Kabir Rawat,kabir.rawat@geu.ac.in,80,3,54
+S106,Priya Joshi,priya.joshi@geu.ac.in,70,3,48
+S107,Aditya Verma,aditya.verma@geu.ac.in,65,3,45
+S108,Sneha Chauhan,sneha.chauhan@geu.ac.in,60,2,42
+S109,Vikram Pant,vikram.pant@geu.ac.in,58,2,37
+S110,Meera Nair,meera.nair@geu.ac.in,55,2,32
+S111,Arjun Patel,arjun.patel@geu.ac.in,52,1,31
+S112,Nisha Kapoor,nisha.kapoor@geu.ac.in,45,1,26
+S113,Siddharth Rao,siddharth.rao@geu.ac.in,90,5,70
+S114,Kavya Bhatt,kavya.bhatt@geu.ac.in,82,4,54

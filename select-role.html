@@ -2,34 +2,144 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Select Role</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Select Role — Student Sessional Marks Evaluation System</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="overlay">
-    <div class="container">
-      <div class="view narrow">
-        <h1>Select Your Role</h1>
-        <select id="roleSelect">
-          <option value="">-- Choose Role --</option>
-          <option value="student">Student</option>
-          <option value="teacher">Teacher</option>
-          <option value="admin">Admin</option>
-        </select>
-        <button onclick="goToLogin()">Continue</button>
+  <div class="overlay centered">
+    <div class="container narrow-shell">
+      <div class="hero-header">
+        <span class="hero-eyebrow">TCS 409 · DAA Project · Serverless Glassmorphism Portal</span>
+        <h1 class="hero-title">Student Sessional Marks Evaluation System</h1>
+        <p class="section-lead">
+          Automated attendance-weighted sessional evaluation, dynamic grade thresholding, bonus optimization, CSV sanitization, and visual analytics.
+        </p>
       </div>
+
+      <div id="activeSessionBanner" class="info-banner hidden" style="width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+        <span id="activeSessionText"></span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn-sm btn-success" id="resumeSessionBtn">Resume Dashboard</button>
+          <button type="button" class="btn-sm btn-secondary" id="clearSessionBtn">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="role-grid" role="radiogroup" aria-label="Choose your role">
+        <button type="button" class="role-card" data-role="student">
+          <div class="role-icon" aria-hidden="true">🎓</div>
+          <span class="pill pill-student">Student Role</span>
+          <h3>Student</h3>
+          <p>View your sessional breakdown, bonus upgrade impact, and subject marks.</p>
+          <ul class="role-features">
+            <li>Lookup by Student ID or Name</li>
+            <li>Visual attendance &amp; assignment meters</li>
+            <li>Next-grade gap predictor</li>
+          </ul>
+        </button>
+
+        <button type="button" class="role-card" data-role="teacher">
+          <div class="role-icon" aria-hidden="true">📘</div>
+          <span class="pill pill-teacher">Teacher Role</span>
+          <h3>Teacher</h3>
+          <p>Calculate weighted sessional marks, apply upgrade bonuses, and export grades.</p>
+          <ul class="role-features">
+            <li>Live Grade Predictor &amp; Bonus Calculator</li>
+            <li>Submit &amp; delete subject marks</li>
+            <li>Search, filter, analytics &amp; CSV export</li>
+          </ul>
+        </button>
+
+        <button type="button" class="role-card" data-role="admin">
+          <div class="role-icon" aria-hidden="true">🛡️</div>
+          <span class="pill pill-admin">Admin Role</span>
+          <h3>Admin</h3>
+          <p>Manage bulk student records, sanitize CSV uploads, and generate reports.</p>
+          <ul class="role-features">
+            <li>CSV Bulk Import + Data Sanitization</li>
+            <li>Full Student Records CRUD</li>
+            <li>Chart.js Analytics &amp; Mail-Merge Notices</li>
+          </ul>
+        </button>
+      </div>
+
+      <div class="glass-panel" style="max-width: 520px; margin-top: 6px; padding: 20px;">
+        <div class="form-field">
+          <label for="roleSelect">Selected Role</label>
+          <select id="roleSelect">
+            <option value="">-- Choose Role --</option>
+            <option value="student">Student</option>
+            <option value="teacher">Teacher</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div id="roleFeedback"></div>
+        <button type="button" class="btn-full" style="margin-top: 12px;" onclick="goToLogin()">Continue to Role Login →</button>
+      </div>
+
+      <p class="footer-note">
+        Client-Side Serverless Architecture · Structured LocalStorage Hashing · NextGen Pioneers (DAA-IV-T224)
+      </p>
     </div>
   </div>
 
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
   <script>
+    const auth = window.SMES.Auth.createAuth();
+    const roleSelect = document.getElementById('roleSelect');
+    const roleCards = document.querySelectorAll('.role-card');
+    const feedback = document.getElementById('roleFeedback');
+
+    function syncSelectedCard(role) {
+      roleCards.forEach(card => {
+        card.classList.toggle('selected', card.dataset.role === role);
+      });
+      if (roleSelect.value !== role) {
+        roleSelect.value = role;
+      }
+      feedback.innerHTML = '';
+    }
+
+    roleCards.forEach(card => {
+      card.addEventListener('click', () => {
+        syncSelectedCard(card.dataset.role);
+      });
+      card.addEventListener('dblclick', () => {
+        syncSelectedCard(card.dataset.role);
+        goToLogin();
+      });
+    });
+
+    roleSelect.addEventListener('change', () => {
+      syncSelectedCard(roleSelect.value);
+    });
+
     function goToLogin() {
-      const role = document.getElementById("roleSelect").value;
+      const role = roleSelect.value;
       if (!role) {
-        alert("Please select a role.");
+        feedback.innerHTML = '<div class="error">Please select a role (Student, Teacher, or Admin) to continue.</div>';
         return;
       }
-      window.location.href = `login.html?role=${role}`;
+      window.location.href = `login.html?role=${encodeURIComponent(role)}`;
+    }
+
+    // Show resume banner if user already has a valid signed session
+    const activeSession = auth.getSession();
+    if (activeSession) {
+      const banner = document.getElementById('activeSessionBanner');
+      const text = document.getElementById('activeSessionText');
+      const roleLabel = activeSession.role.charAt(0).toUpperCase() + activeSession.role.slice(1);
+      text.textContent = `Active session detected: ${activeSession.displayName} (${roleLabel})`;
+      banner.classList.remove('hidden');
+
+      document.getElementById('resumeSessionBtn').addEventListener('click', () => {
+        window.location.href = `dashboard.html?role=${encodeURIComponent(activeSession.role)}`;
+      });
+      document.getElementById('clearSessionBtn').addEventListener('click', () => {
+        auth.logout();
+        banner.classList.add('hidden');
+      });
     }
   </script>
 </body>

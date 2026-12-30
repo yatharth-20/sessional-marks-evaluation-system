@@ -2,35 +2,120 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — Student Sessional Marks Evaluation System</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="overlay">
-    <div class="container">
+  <div class="overlay centered">
+    <div class="container narrow-shell">
       <div class="view narrow">
-        <h1 id="roleTitle">Login</h1>
-        <input type="text" id="username" placeholder="Username" />
-        <input type="password" id="password" placeholder="Password" />
-        <button onclick="goToDashboard()">Login</button>
+        <div class="text-center" style="margin-bottom: 18px;">
+          <span id="roleBadge" class="pill">Role Login</span>
+          <h1 id="roleTitle" style="margin-top: 10px;">Login</h1>
+          <p class="section-lead" style="margin-bottom: 0;">Role-Based Access Control (RBAC) Authentication</p>
+        </div>
+
+        <form id="loginForm" novalidate>
+          <div class="form-field" style="margin-bottom: 12px;">
+            <label for="username" id="usernameLabel">Username</label>
+            <input type="text" id="username" placeholder="Enter username" autocomplete="username" required />
+          </div>
+
+          <div class="form-field" style="margin-bottom: 14px;">
+            <label for="password">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required style="padding-right: 68px;" />
+              <button type="button" class="password-toggle" id="togglePasswordBtn" aria-label="Show or hide password">Show</button>
+            </div>
+          </div>
+
+          <div id="loginFeedback"></div>
+
+          <button type="submit" class="btn-full" style="margin-top: 14px;">Sign In to Dashboard →</button>
+        </form>
+
+        <div class="demo-box" id="demoCredentialsBox">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <strong style="color: var(--text-primary);">Demo Access</strong>
+              <div id="demoCredText" class="mono" style="margin-top: 4px;"></div>
+            </div>
+            <button type="button" class="btn-sm btn-secondary" id="fillDemoBtn">Auto-Fill Demo</button>
+          </div>
+          <p id="demoNote" class="text-muted" style="margin: 8px 0 0;"></p>
+        </div>
+
+        <div class="btn-row" style="justify-content: center; margin-top: 16px;">
+          <a href="select-role.html" class="btn btn-secondary btn-sm">← Switch Role</a>
+        </div>
       </div>
     </div>
   </div>
 
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
   <script>
+    const auth = window.SMES.Auth.createAuth();
     const params = new URLSearchParams(window.location.search);
-    const role = params.get("role")?.toLowerCase();
-    if (!role || !["student", "teacher", "admin"].includes(role)) {
-      window.location.href = "select-role.html";
+    const role = (params.get('role') || '').toLowerCase();
+
+    if (!auth.isValidRole(role)) {
+      window.location.href = 'select-role.html';
     } else {
-      document.getElementById("roleTitle").innerText = `Login as ${role.charAt(0).toUpperCase() + role.slice(1)}`;
+      const titleRole = role.charAt(0).toUpperCase() + role.slice(1);
+      document.getElementById('roleTitle').textContent = `Login as ${titleRole}`;
+      const badge = document.getElementById('roleBadge');
+      badge.textContent = `${titleRole} Portal`;
+      badge.classList.add(`pill-${role}`);
+
+      if (role === 'student') {
+        document.getElementById('usernameLabel').textContent = 'Student ID or Username';
+        document.getElementById('username').placeholder = 'e.g., S101 or 230211178';
+      }
+
+      const hint = auth.getDemoHint(role);
+      document.getElementById('demoCredText').textContent = `User: ${hint.username}  |  Pass: ${hint.password}`;
+      if (hint.note) {
+        document.getElementById('demoNote').textContent = hint.note;
+      }
+
+      if (params.get('reason') === 'auth_required') {
+        document.getElementById('loginFeedback').innerHTML =
+          '<div class="info-banner">Please sign in to access the requested dashboard.</div>';
+      }
+
+      document.getElementById('fillDemoBtn').addEventListener('click', () => {
+        document.getElementById('username').value = hint.username;
+        document.getElementById('password').value = hint.password;
+        document.getElementById('loginFeedback').innerHTML = '';
+      });
     }
 
+    document.getElementById('togglePasswordBtn').addEventListener('click', function () {
+      const pwd = document.getElementById('password');
+      const showing = pwd.type === 'text';
+      pwd.type = showing ? 'password' : 'text';
+      this.textContent = showing ? 'Show' : 'Hide';
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      goToDashboard();
+    });
+
     function goToDashboard() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const feedback = document.getElementById('loginFeedback');
+
+      const result = auth.authenticate(role, username, password);
+      if (!result.ok) {
+        feedback.innerHTML = `<div class="error">${result.error}</div>`;
+        return;
+      }
       window.location.href = `dashboard.html?role=${encodeURIComponent(role)}`;
     }
   </script>
 </body>
 </html>
-

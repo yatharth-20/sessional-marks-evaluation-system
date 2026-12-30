@@ -3,668 +3,441 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard</title>
+  <title>Dashboard — Student Sessional Marks Evaluation System</title>
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
   <div class="overlay">
     <div class="container">
-      <h1 id="dashboardTitle">Dashboard</h1>
-      <div id="buttonsContainer" class="buttons-container"></div>
+      <!-- Top Glassmorphism Navigation Header -->
+      <header class="topbar">
+        <div class="brand-group">
+          <div class="brand-icon" aria-hidden="true">SM</div>
+          <div>
+            <h1 id="dashboardTitle" class="brand-title">Dashboard</h1>
+            <p class="brand-subtitle">Student Sessional Marks Evaluation System · RBAC Workspace</p>
+          </div>
+        </div>
 
-      <!-- Teacher: Submit Marks -->
-      <div id="submitMarksView" class="view hidden">
-        <h2>Submit Marks</h2>
-        <input type="text" id="studentName" placeholder="Student Name" required />
-        <input type="text" id="subject" placeholder="Subject" required />
-        <input type="number" id="marks" placeholder="Marks (0-100)" min="0" max="100" required />
-        <button onclick="Dashboard.submitMarks()">Submit</button>
+        <div class="topbar-meta">
+          <span id="activeUserBadge" class="pill">User</span>
+          <button type="button" id="integrityBadge" class="pill pill-integrity-ok" title="Click to inspect structured LocalStorage integrity hash" onclick="Dashboard.showIntegrityDetails()">
+            Hash Verified
+          </button>
+          <a href="select-role.html" class="btn btn-secondary btn-sm">Switch Role</a>
+          <button type="button" class="btn btn-danger btn-sm" onclick="Dashboard.logout()">Logout</button>
+        </div>
+      </header>
+
+      <!-- Global Feedback / Integrity Notification Area -->
+      <div id="globalNotice"></div>
+
+      <!-- RBAC Access Denied Fallback -->
+      <section id="accessDeniedView" class="view hidden text-center">
+        <h2>Access Denied (RBAC Enforced)</h2>
+        <p id="accessDeniedMsg" class="section-lead"></p>
+        <div class="btn-row" style="justify-content: center;">
+          <button type="button" id="returnAuthorizedBtn">Go to My Authorized Dashboard</button>
+          <a href="select-role.html" class="btn btn-secondary">Switch Role</a>
+        </div>
+      </section>
+
+      <!-- Role-Based Navigation Tabs -->
+      <nav id="buttonsContainer" class="buttons-container" aria-label="Dashboard sections"></nav>
+
+      <!-- =================================================================
+           STUDENT VIEW: View Sessional Marks & Grade Predictor
+      ================================================================== -->
+      <section id="viewMarksView" class="view hidden">
+        <h2>My Sessional Marks &amp; Grade Breakdown</h2>
+        <p class="section-lead">Look up your attendance-weighted sessional evaluation, upgrade bonus, next-grade gap, and subject marks.</p>
+
+        <div class="filter-bar">
+          <input type="text" id="studentNameInput" placeholder="Enter Student ID or Name (e.g., S101, S001, 230211178)" required />
+          <button type="button" onclick="Dashboard.loadStudentMarks()">View Marks</button>
+        </div>
+
+        <div id="studentBreakdownPanel"></div>
+        <ul id="marksList" class="marks-grid"></ul>
+      </section>
+
+      <!-- =================================================================
+           TEACHER VIEW: Sessional Marks Calculator & Automated Grade Predictor
+      ================================================================== -->
+      <section id="marksCalculatorView" class="view hidden">
+        <h2>Sessional Marks Calculator &amp; Automated Grade Predictor</h2>
+        <p class="section-lead">Dynamic sequential grade thresholding calculates exact gaps and awards up to 5 upgrade bonus marks when eligible.</p>
+
+        <div class="split-grid">
+          <div class="glass-subcard">
+            <h3>Student Evaluation Inputs</h3>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="studentId">Student ID *</label>
+                <input id="studentId" placeholder="e.g., 230211178 or S101" required />
+              </div>
+              <div class="form-field">
+                <label for="calcStudentName">Student Name (Optional)</label>
+                <input id="calcStudentName" placeholder="e.g., Yatharth Verma" />
+              </div>
+              <div class="form-field">
+                <label for="attendance">Attendance (%) — 0 to 100 *</label>
+                <input id="attendance" type="number" step="0.1" placeholder="e.g., 85" min="0" max="100" required />
+              </div>
+              <div class="form-field">
+                <label for="assignments">Assignments Submitted — 0 to 5 *</label>
+                <input id="assignments" type="number" step="1" placeholder="e.g., 5" min="0" max="5" required />
+              </div>
+              <div class="form-field full">
+                <label for="currentMarks">Current Subject Marks — 0 to 75 *</label>
+                <input id="currentMarks" type="number" step="0.5" placeholder="e.g., 65" min="0" max="75" required />
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" onclick="Dashboard.calculate()">Calculate &amp; Save Record</button>
+              <button type="button" class="btn-secondary" onclick="Dashboard.resetCalculator()">Reset</button>
+            </div>
+            <div id="calcFeedback"></div>
+
+            <div style="margin-top: 16px;">
+              <h4>Dynamic Grade Thresholds (out of 100)</h4>
+              <div class="threshold-chips">
+                <span class="threshold-chip">Grade 10: ≥ 87</span>
+                <span class="threshold-chip">Grade 9: ≥ 75</span>
+                <span class="threshold-chip">Grade 8: ≥ 65</span>
+                <span class="threshold-chip">Grade 7: ≥ 55</span>
+                <span class="threshold-chip">Grade 6: ≥ 45</span>
+                <span class="threshold-chip">Grade 5: ≥ 35</span>
+                <span class="threshold-chip">Grade F: &lt; 35</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-subcard">
+            <h3>Live Evaluation &amp; Grade Predictor</h3>
+            <div id="result">
+              <p class="text-muted">Enter Attendance, Assignments, and Current Marks to preview real-time sessional marks, bonus eligibility, and next-grade gap prediction.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TEACHER VIEW: Submit Subject Marks
+      ================================================================== -->
+      <section id="submitMarksView" class="view hidden">
+        <h2>Submit Subject Marks</h2>
+        <p class="section-lead">Record or update subject-specific marks (0–100) persisted in the hashed LocalStorage store.</p>
+
+        <div class="form-grid-3">
+          <div class="form-field">
+            <label for="studentName">Student ID or Name *</label>
+            <input type="text" id="studentName" placeholder="e.g., S101 or Yatharth Verma" required />
+          </div>
+          <div class="form-field">
+            <label for="subject">Subject *</label>
+            <input type="text" id="subject" placeholder="e.g., DAA (TCS 409)" required />
+          </div>
+          <div class="form-field">
+            <label for="marks">Marks (0–100) *</label>
+            <input type="number" id="marks" placeholder="0–100" min="0" max="100" required />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" onclick="Dashboard.submitMarks()">Submit Marks</button>
+        </div>
         <div id="submitMarksFeedback"></div>
-      </div>
 
-      <!-- Teacher: Delete Marks -->
-      <div id="deleteMarksView" class="view hidden">
-        <h2>Delete Marks</h2>
-        <input type="text" id="delStudentName" placeholder="Student Name" required />
-        <input type="text" id="delSubject" placeholder="Subject" required />
-        <button onclick="Dashboard.deleteMarks()">Delete</button>
+        <div style="margin-top: 22px;">
+          <h3>Recorded Subject Marks</h3>
+          <div id="subjectMarksTableContainer"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TEACHER VIEW: Delete Subject Marks
+      ================================================================== -->
+      <section id="deleteMarksView" class="view hidden">
+        <h2>Delete Subject Marks</h2>
+        <p class="section-lead">Remove a specific subject entry for a student record.</p>
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="delStudentName">Student ID or Name *</label>
+            <input type="text" id="delStudentName" placeholder="e.g., S101 or Yatharth Verma" required />
+          </div>
+          <div class="form-field">
+            <label for="delSubject">Subject *</label>
+            <input type="text" id="delSubject" placeholder="e.g., DAA (TCS 409)" required />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-danger" onclick="Dashboard.deleteMarks()">Delete Subject Mark</button>
+        </div>
         <div id="deleteMarksFeedback"></div>
-      </div>
+      </section>
 
-      <!-- Student: View Marks -->
-      <div id="viewMarksView" class="view hidden">
-        <h2>Sessional Marks</h2>
-        <input type="text" id="studentNameInput" placeholder="Enter Student ID or Name" required />
-        <button onclick="Dashboard.loadStudentMarks()">View Marks</button>
-        <ul id="marksList"></ul>
-      </div>
+      <!-- =================================================================
+           TEACHER VIEW: Process, Search & Export Student Grades
+      ================================================================== -->
+      <section id="processGradesView" class="view hidden">
+        <h2>Process, Search &amp; Export Student Grades</h2>
+        <p class="section-lead">Filter evaluated students by ID, Name, Grade, or Upgrade Bonus status, and export evaluated CSV records.</p>
 
-      <!-- Teacher: Sessional Marks Calculator -->
-      <div id="marksCalculatorView" class="view hidden">
-        <h2>Sessional Marks Calculator</h2>
-        <input id="studentId" placeholder="Student ID" required />
-        <input id="attendance" type="number" placeholder="Attendance (%)" min="0" max="100" required />
-        <input id="assignments" type="number" placeholder="Assignments Submitted (out of 5)" min="0" max="5" required />
-        <input id="currentMarks" type="number" placeholder="Current Marks (out of 75)" min="0" max="75" required />
-        <button onclick="Dashboard.calculate()">Calculate</button>
-        <div id="result" style="margin-top: 20px; text-align: left;"></div>
-      </div>
+        <div class="filter-bar">
+          <input type="text" id="searchStudentId" placeholder="Search by Student ID or Name..." />
+          <select id="gradeFilterSelect" aria-label="Filter by grade">
+            <option value="ALL">All Grades</option>
+            <option value="10">Grade 10</option>
+            <option value="9">Grade 9</option>
+            <option value="8">Grade 8</option>
+            <option value="7">Grade 7</option>
+            <option value="6">Grade 6</option>
+            <option value="5">Grade 5</option>
+            <option value="F">Grade F</option>
+          </select>
+          <select id="bonusFilterSelect" aria-label="Filter by bonus status">
+            <option value="ALL">All Students</option>
+            <option value="UPGRADED">Bonus Upgraded Only</option>
+            <option value="NOT_UPGRADED">No Bonus Applied</option>
+          </select>
+          <button type="button" class="btn-success" onclick="Dashboard.exportProcessedGrades()">Export CSV</button>
+        </div>
 
-      <!-- Admin: Manage Students Data -->
-      <div id="manageStudentsView" class="view hidden">
-        <h2>Manage Students Data</h2>
-        <div>
-          <h3>Upload Student Data (CSV)</h3>
-          <input type="file" id="csvFileInput" accept=".csv" />
-          <button onclick="Dashboard.processStudentData()">Process Data</button>
-          <div id="processingResults" style="margin-top: 20px;"></div>
+        <div id="exportResults"></div>
+        <div id="searchResults"></div>
+      </section>
+
+      <!-- =================================================================
+           ADMIN VIEW: Manage Students Data (CSV Sanitization + Full CRUD)
+      ================================================================== -->
+      <section id="manageStudentsView" class="view hidden">
+        <h2>Manage Students Data (CSV Bulk Import &amp; CRUD)</h2>
+        <p class="section-lead">Import and sanitize bulk CSV datasets into a standardized JSON schema, or create, inspect, edit, and delete individual student records.</p>
+
+        <!-- Section 1: Bulk CSV Import + Data Sanitization Layer -->
+        <div class="glass-subcard" style="margin-bottom: 20px;">
+          <h3>1. Bulk CSV Upload &amp; Data Sanitization Layer</h3>
+          <p class="text-muted" style="margin-top: -4px;">
+            Automatically normalizes inconsistent header names (e.g., <code>Student ID</code>, <code>Attendance (%)</code>, <code>Assignments</code>, <code>Marks</code>), strips <code>%</code>/whitespace, clamps out-of-range values, deduplicates IDs, and maps to standardized JSON.
+          </p>
+
+          <div class="filter-bar" style="margin-top: 10px;">
+            <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+            <select id="csvImportMode" aria-label="CSV import mode" style="max-width: 220px;">
+              <option value="merge">Merge with Existing Records</option>
+              <option value="replace">Replace All Existing Records</option>
+            </select>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" onclick="Dashboard.processStudentData()">Process &amp; Sanitize CSV</button>
+            <button type="button" class="btn-secondary" onclick="Dashboard.loadSampleDataset()">Load sample_students.csv (15 Scenarios)</button>
+            <button type="button" class="btn-success" onclick="Dashboard.exportProcessedGrades()">Export Evaluated CSV</button>
+          </div>
+
+          <div id="processingResults"></div>
+          <div id="sanitizationReport" class="hidden" style="margin-top: 14px;"></div>
         </div>
-        <div style="margin-top: 30px;">
-          <h3>Update Student Marks</h3>
-          <input type="text" id="updateStudentId" placeholder="Student ID" required />
-          <input type="text" id="updateSubject" placeholder="Subject" required />
-          <input type="number" id="updateMarks" placeholder="New Marks (0-100)" min="0" max="100" required />
-          <button onclick="Dashboard.updateMarks()">Update Marks</button>
-          <div id="updateMarksFeedback" style="margin-top: 20px;"></div>
+
+        <!-- Section 2: Full Student CRUD (Create / Update) + Subject Marks -->
+        <div class="split-grid" style="margin-bottom: 20px;">
+          <div class="glass-subcard">
+            <h3 id="crudFormHeading">2. Add / Edit Student Record (CRUD)</h3>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="crudStudentId">Student ID *</label>
+                <input type="text" id="crudStudentId" placeholder="e.g., S201" required />
+              </div>
+              <div class="form-field">
+                <label for="crudStudentName">Student Name</label>
+                <input type="text" id="crudStudentName" placeholder="e.g., Aarav Sharma" />
+              </div>
+              <div class="form-field full">
+                <label for="crudEmail">Student Email (for Mail-Merge)</label>
+                <input type="email" id="crudEmail" placeholder="e.g., aarav@geu.ac.in" />
+              </div>
+              <div class="form-field">
+                <label for="crudAttendance">Attendance (%) *</label>
+                <input type="number" id="crudAttendance" min="0" max="100" step="0.1" placeholder="0–100" required />
+              </div>
+              <div class="form-field">
+                <label for="crudAssignments">Assignments (0–5) *</label>
+                <input type="number" id="crudAssignments" min="0" max="5" step="1" placeholder="0–5" required />
+              </div>
+              <div class="form-field full">
+                <label for="crudCurrentMarks">Current Marks (0–75) *</label>
+                <input type="number" id="crudCurrentMarks" min="0" max="75" step="0.5" placeholder="0–75" required />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" onclick="Dashboard.saveAdminStudent()">Save Student Record</button>
+              <button type="button" class="btn-secondary" onclick="Dashboard.resetCrudForm()">Clear Form</button>
+            </div>
+            <div id="crudFeedback"></div>
+          </div>
+
+          <div class="glass-subcard">
+            <h3>3. Update Subject Marks</h3>
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label for="updateStudentId">Student ID *</label>
+              <input type="text" id="updateStudentId" placeholder="e.g., S101" required />
+            </div>
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label for="updateSubject">Subject *</label>
+              <input type="text" id="updateSubject" placeholder="e.g., Design & Analysis of Algorithms" required />
+            </div>
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label for="updateMarks">New Marks (0–100) *</label>
+              <input type="number" id="updateMarks" placeholder="0–100" min="0" max="100" required />
+            </div>
+            <div class="btn-row">
+              <button type="button" onclick="Dashboard.updateMarks()">Update Subject Marks</button>
+            </div>
+            <div id="updateMarksFeedback"></div>
+          </div>
         </div>
-        <div style="margin-top: 30px;">
-          <h3>Generate Performance Report</h3>
-          <button onclick="Dashboard.generateReport()">Generate Report</button>
-          <div id="reportResults" style="margin-top: 20px;"></div>
-        </div>
-        <div style="margin-top: 30px;">
-          <h3>Top Performing Students</h3>
+
+        <!-- Section 3: Top Performing Students -->
+        <div class="glass-subcard" style="margin-bottom: 20px;">
+          <h3>4. Top 5 Performing Students</h3>
           <div id="topStudentsList"></div>
         </div>
-      </div>
 
-      <!-- Teacher: Process Student Grades -->
-      <div id="processGradesView" class="view hidden">
-        <h2>Process Student Grades</h2>
-        <div>
-          <h3>Search Students</h3>
-          <input type="text" id="searchStudentId" placeholder="Enter Student ID" />
-          <div id="searchResults" style="margin-top: 20px;"></div>
+        <!-- Section 4: All Student Records Interactive CRUD Table -->
+        <div class="glass-subcard">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <h3 style="margin: 0;">5. All Student Records Directory</h3>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input type="text" id="adminSearchInput" placeholder="Filter records..." style="width: 220px; padding: 8px 12px;" />
+              <button type="button" class="btn-danger btn-sm" onclick="Dashboard.clearAllRecords()">Clear All Data</button>
+            </div>
+          </div>
+          <div id="adminRecordsTable"></div>
         </div>
-        <div style="margin-top: 30px;">
-          <button onclick="Dashboard.exportProcessedGrades()">Export Processed Grades</button>
-          <div id="exportResults" style="margin-top: 20px;"></div>
+      </section>
+
+      <!-- =================================================================
+           ADMIN & TEACHER VIEW: Performance Report & Chart.js Visual Analytics
+      ================================================================== -->
+      <section id="analyticsReportView" class="view hidden">
+        <h2>Performance Report &amp; Visual Analytics</h2>
+        <p class="section-lead">Real-time institutional KPIs, Chart.js performance trends, upgrade bonus impact analysis, and verified backup tools.</p>
+
+        <div class="btn-row" style="margin-top: 0; margin-bottom: 18px;">
+          <button type="button" onclick="Dashboard.generateReport()">Refresh Analytics &amp; Report</button>
+          <button type="button" class="btn-success" onclick="Dashboard.exportReportCSV()">Export Report CSV</button>
+          <button type="button" id="exportBackupBtn" class="btn-secondary" onclick="Dashboard.exportBackupJSON()">Export Hashed JSON Backup</button>
+          <label id="importBackupLabel" class="btn btn-secondary" style="margin: 0; cursor: pointer;">
+            Restore JSON Backup
+            <input type="file" id="jsonBackupInput" accept=".json,application/json" style="display: none;" onchange="Dashboard.importBackupJSON(event)" />
+          </label>
         </div>
-      </div>
+
+        <div id="reportFeedback"></div>
+        <div id="kpiContainer" class="kpi-grid"></div>
+
+        <div class="charts-grid" id="chartsGrid">
+          <div class="chart-card">
+            <h3>Grade Distribution (Upgraded Grades)</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="gradeDistributionChart"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <h3>Upgrade Bonus Impact (Before vs. After)</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="bonusImpactChart"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card full-span">
+            <h3>Performance Trend: Attendance (%) vs. Final Total Marks</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="attendanceTrendChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="reportResults" style="margin-top: 20px;"></div>
+      </section>
+
+      <!-- =================================================================
+           ADMIN VIEW: Automated Result Notifications (Mail-Merge)
+      ================================================================== -->
+      <section id="notificationsView" class="view hidden">
+        <h2>Result Notifications (Mail-Merge Generator)</h2>
+        <p class="section-lead">Generate personalized student result update notices using dynamic merge fields, launch email drafts, or export a mail-merge CSV.</p>
+
+        <div class="split-grid">
+          <div class="glass-subcard">
+            <h3>Notification Template</h3>
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label for="mailSubjectTemplate">Email Subject Template</label>
+              <input type="text" id="mailSubjectTemplate" value="Sessional Evaluation Result Update — {{StudentID}} (Grade {{UpgradedGrade}})" />
+            </div>
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label for="mailBodyTemplate">Message Body Template</label>
+              <textarea id="mailBodyTemplate" rows="9">Dear {{StudentName}} ({{StudentID}}),
+
+Your sessional marks evaluation has been completed:
+• Attendance: {{Attendance}} ({{AttendanceMarks}} / 10)
+• Assignments: {{Assignments}} ({{AssignmentMarks}} / 10)
+• Grade Upgrade Bonus: +{{UpgradeBonus}} / 5
+• Total Sessional Marks: {{TotalSessional}} / 25
+• Final Total: {{FinalTotal}} / 100
+• Final Grade: {{UpgradedGrade}} (Previous: {{PreviousGrade}})
+
+Grade Predictor Insight: {{PredictorNote}}
+
+Regards,
+Sessional Marks Evaluation System</textarea>
+            </div>
+            <p class="text-muted">
+              Available tokens: <code>{{StudentID}}</code>, <code>{{StudentName}}</code>, <code>{{Attendance}}</code>, <code>{{Assignments}}</code>, <code>{{TotalSessional}}</code>, <code>{{UpgradeBonus}}</code>, <code>{{FinalTotal}}</code>, <code>{{PreviousGrade}}</code>, <code>{{UpgradedGrade}}</code>, <code>{{PredictorNote}}</code>
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn-success" onclick="Dashboard.exportMailMergeCSV()">Export Mail-Merge CSV</button>
+            </div>
+            <div id="mailFeedback"></div>
+          </div>
+
+          <div class="glass-subcard">
+            <h3>Live Personalized Preview</h3>
+            <div class="form-field" style="margin-bottom: 12px;">
+              <label for="mailStudentSelect">Select Student to Preview</label>
+              <select id="mailStudentSelect"></select>
+            </div>
+            <div class="form-field" style="margin-bottom: 8px;">
+              <label>Recipient &amp; Subject</label>
+              <div id="mailPreviewHeader" class="text-muted"></div>
+            </div>
+            <div id="mailPreviewBody" class="mail-preview"></div>
+            <div class="btn-row">
+              <button type="button" onclick="Dashboard.openMailtoDraft()">Open Email Draft</button>
+              <button type="button" class="btn-secondary" onclick="Dashboard.copyMailPreview()">Copy Message</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer-note">
+        Student Sessional Marks Evaluation System · Client-Side Serverless Architecture (LocalStorage Structured Hashing + Chart.js Analytics)
+      </footer>
     </div>
   </div>
 
-  <script>
-    // Defining the Dashboard object to encapsulate all functionality
-    const Dashboard = {
-      marksData: JSON.parse(localStorage.getItem('marksData')) || {},
-
-      // Saving data to localStorage (temporary, replace with server-side storage in production)
-      saveMarksToStorage() {
-        localStorage.setItem('marksData', JSON.stringify(this.marksData));
-      },
-
-      // Showing a specific view and hiding others
-      showView(viewId) {
-        document.querySelectorAll('.view').forEach(view => view.classList.add('hidden'));
-        document.getElementById(viewId).classList.remove('hidden');
-      },
-
-      // Displaying feedback messages
-      showFeedback(elementId, message, type = 'success') {
-        const element = document.getElementById(elementId);
-        element.innerHTML = `<p class="${type}">${message}</p>`;
-        element.classList.add(type);
-        setTimeout(() => {
-          element.innerHTML = '';
-          element.classList.remove(type);
-        }, 3000);
-      },
-
-      // Initializing the dashboard based on role
-      init() {
-        const params = new URLSearchParams(window.location.search);
-        const role = params.get('role')?.toLowerCase();
-        if (!['student', 'teacher', 'admin'].includes(role)) {
-          this.showFeedback('buttonsContainer', 'Invalid role specified.', 'error');
-          return;
-        }
-
-        document.getElementById('dashboardTitle').textContent = `${role.charAt(0).toUpperCase() + role.slice(1)} Dashboard`;
-
-        const buttons = {
-          student: [
-            { text: 'View Sessional Marks', action: () => this.showView('viewMarksView') }
-          ],
-          teacher: [
-            { text: 'Submit Marks', action: () => this.showView('submitMarksView') },
-            { text: 'Delete Marks', action: () => this.showView('deleteMarksView') },
-            { text: 'Sessional Marks Calculator', action: () => this.showView('marksCalculatorView') },
-            { text: 'Process Student Grades', action: () => this.showView('processGradesView') }
-          ],
-          admin: [
-            { text: 'Manage Students Data', action: () => this.showView('manageStudentsView') }
-          ]
-        };
-
-        const container = document.getElementById('buttonsContainer');
-        buttons[role].forEach(({ text, action }) => {
-          const btn = document.createElement('button');
-          btn.textContent = text;
-          btn.onclick = action;
-          container.appendChild(btn);
-        });
-
-        // Attach search event listener
-        const searchInput = document.getElementById('searchStudentId');
-        if (searchInput) {
-          searchInput.addEventListener('input', () => this.searchStudents());
-        }
-      },
-
-      // Submitting marks for a student
-      submitMarks() {
-        const name = document.getElementById('studentName').value.trim();
-        const subject = document.getElementById('subject').value.trim();
-        const marks = parseInt(document.getElementById('marks').value);
-
-        if (!name || !subject || isNaN(marks) || marks < 0 || marks > 100) {
-          this.showFeedback('submitMarksFeedback', 'Please fill in all fields correctly.', 'error');
-          return;
-        }
-
-        if (!this.marksData[name]) this.marksData[name] = {};
-        this.marksData[name][subject] = marks;
-        this.saveMarksToStorage();
-        this.showFeedback('submitMarksFeedback', `Marks submitted for ${name} in ${subject}.`);
-        document.getElementById('submitMarksView').querySelectorAll('input').forEach(input => (input.value = ''));
-      },
-
-      // Deleting marks for a student
-      deleteMarks() {
-        const name = document.getElementById('delStudentName').value.trim();
-        const subject = document.getElementById('delSubject').value.trim();
-
-        if (!name || !subject) {
-          this.showFeedback('deleteMarksFeedback', 'Please fill in both student name and subject.', 'error');
-          return;
-        }
-
-        if (this.marksData[name]?.[subject] !== undefined) {
-          delete this.marksData[name][subject];
-          if (Object.keys(this.marksData[name]).length === 0) delete this.marksData[name];
-          this.saveMarksToStorage();
-          this.showFeedback('deleteMarksFeedback', `Marks deleted for ${name} in ${subject}.`);
-        } else {
-          this.showFeedback('deleteMarksFeedback', `No marks found for ${name} in ${subject}.`, 'error');
-        }
-        document.getElementById('deleteMarksView').querySelectorAll('input').forEach(input => (input.value = ''));
-      },
-
-      // Shared helper to map total marks to a grade
-      getGrade(marks) {
-        if (marks >= 87) return 10;
-        if (marks >= 75) return 9;
-        if (marks >= 65) return 8;
-        if (marks >= 55) return 7;
-        if (marks >= 45) return 6;
-        if (marks >= 35) return 5;
-        return 'F';
-      },
-
-      // Shared helper to evaluate sessional marks, bonus, and upgraded grade
-      evaluateSessional(attendance, assignments, currentMarks) {
-        const attendanceMarks = (attendance / 100) * 10;
-        const assignmentMarks = (assignments / 5) * 10;
-        const initialSessional = attendanceMarks + assignmentMarks;
-        const subjectAndSessional = currentMarks + initialSessional;
-
-        const currentGrade = this.getGrade(subjectAndSessional);
-        let upgradeBonus = 0;
-        let newGrade = currentGrade;
-
-        if (currentGrade !== 'F') {
-          const thresholds = [87, 75, 65, 55, 45, 35];
-          const grades = [10, 9, 8, 7, 6, 5];
-          const currentGradeIndex = grades.indexOf(currentGrade);
-          for (let i = currentGradeIndex - 1; i >= 0; i--) {
-            const requiredMarks = thresholds[i];
-            const diff = requiredMarks - subjectAndSessional;
-            if (diff > 0 && diff <= 5) {
-              upgradeBonus = diff;
-              newGrade = grades[i];
-              break;
-            }
-          }
-        }
-
-        const totalSessional = initialSessional + upgradeBonus;
-        const totalWithSessional = currentMarks + totalSessional;
-
-        return {
-          attendanceMarks: attendanceMarks.toFixed(2),
-          assignmentMarks: assignmentMarks.toFixed(2),
-          upgradeBonus: upgradeBonus.toFixed(2),
-          totalSessional: totalSessional.toFixed(2),
-          totalWithSessional: totalWithSessional.toFixed(2),
-          currentGrade,
-          newGrade
-        };
-      },
-
-      // Finding a student record key case-insensitively
-      findStudentKey(query) {
-        const normalized = query.trim().toLowerCase();
-        if (!normalized || normalized === 'processedstudents') return null;
-        if (this.marksData[query] && query !== 'processedStudents') return query;
-        return Object.keys(this.marksData).find(
-          key => key !== 'processedStudents' && key.toLowerCase() === normalized
-        ) || null;
-      },
-
-      // Loading and displaying student marks
-      loadStudentMarks() {
-        const query = document.getElementById('studentNameInput').value.trim();
-        const list = document.getElementById('marksList');
-        list.innerHTML = '';
-
-        if (!query) {
-          list.innerHTML = '<li class="error">Please enter a Student ID or name.</li>';
-          return;
-        }
-
-        const matchedKey = this.findStudentKey(query);
-        let studentData = matchedKey ? { ...this.marksData[matchedKey] } : null;
-
-        // Also check processedStudents array in case CSV data was uploaded earlier without per-student sync
-        const csvRecord = this.marksData.processedStudents?.find(
-          s => s.StudentID && s.StudentID.toLowerCase() === query.toLowerCase()
-        );
-        if (csvRecord) {
-          if (!studentData) studentData = {};
-          if (!studentData['Sessional Breakdown']) {
-            studentData['Sessional Breakdown'] = {
-              attendance: csvRecord.AttendanceMarks,
-              assignments: csvRecord.AssignmentMarks,
-              bonus: csvRecord.UpgradeBonus,
-              sessional: csvRecord.TotalSessional,
-              total: csvRecord.FinalTotal,
-              grade: csvRecord.UpgradedGrade
-            };
-          }
-        }
-
-        if (studentData && Object.keys(studentData).length > 0) {
-          for (const [subject, data] of Object.entries(studentData)) {
-            const li = document.createElement('li');
-            if (typeof data === 'object' && data !== null) {
-              li.innerHTML = `
-                <strong>${subject}:</strong><br>
-                Attendance: ${data.attendance} / 10<br>
-                Assignments: ${data.assignments} / 10<br>
-                Bonus: ${data.bonus} / 5<br>
-                Sessional: ${data.sessional} / 25<br>
-                Total: ${data.total}<br>
-                Grade: ${data.grade}
-              `;
-            } else {
-              li.textContent = `${subject}: ${data} marks`;
-            }
-            list.appendChild(li);
-          }
-        } else {
-          list.innerHTML = '<li class="error">No marks found for this student.</li>';
-        }
-      },
-
-      // Calculating sessional marks and grades
-      calculate() {
-        const studentId = document.getElementById('studentId').value.trim();
-        const attendance = parseFloat(document.getElementById('attendance').value);
-        const assignments = parseFloat(document.getElementById('assignments').value);
-        const currentMarks = parseFloat(document.getElementById('currentMarks').value);
-
-        if (!studentId || isNaN(attendance) || attendance < 0 || attendance > 100) {
-          this.showFeedback('result', 'Please enter valid attendance percentage (0-100).', 'error');
-          return;
-        }
-        if (isNaN(assignments) || assignments < 0 || assignments > 5) {
-          this.showFeedback('result', 'Please enter valid assignments submitted (0-5).', 'error');
-          return;
-        }
-        if (isNaN(currentMarks) || currentMarks < 0 || currentMarks > 75) {
-          this.showFeedback('result', 'Please enter valid current marks (0-75).', 'error');
-          return;
-        }
-
-        const evalResult = this.evaluateSessional(attendance, assignments, currentMarks);
-
-        if (!this.marksData[studentId]) this.marksData[studentId] = {};
-        this.marksData[studentId]['Sessional Breakdown'] = {
-          attendance: evalResult.attendanceMarks,
-          assignments: evalResult.assignmentMarks,
-          bonus: evalResult.upgradeBonus,
-          sessional: evalResult.totalSessional,
-          total: evalResult.totalWithSessional,
-          grade: evalResult.newGrade
-        };
-        this.saveMarksToStorage();
-
-        document.getElementById('result').innerHTML = `
-          <p><strong>Attendance Marks:</strong> ${evalResult.attendanceMarks} / 10</p>
-          <p><strong>Assignment Marks:</strong> ${evalResult.assignmentMarks} / 10</p>
-          <p><strong>Grade Upgrade Bonus:</strong> ${evalResult.upgradeBonus} / 5</p>
-          <p><strong>Total Sessional Marks:</strong> ${evalResult.totalSessional} / 25</p>
-          <p><strong>Total (Subject + Sessional):</strong> ${evalResult.totalWithSessional}</p>
-          <p><strong>Previous Grade:</strong> ${evalResult.currentGrade}</p>
-          <p><strong>Upgraded Grade:</strong> ${evalResult.newGrade}</p>
-        `;
-      },
-
-      // Processing student data from CSV
-      processStudentData() {
-        const fileInput = document.getElementById('csvFileInput');
-        const file = fileInput.files[0];
-
-        if (!file) {
-          this.showFeedback('processingResults', 'Please select a CSV file.', 'error');
-          return;
-        }
-
-        if (!file.name.endsWith('.csv')) {
-          this.showFeedback('processingResults', 'Please upload a valid CSV file.', 'error');
-          return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = e => {
-          try {
-            const contents = e.target.result;
-            const lines = contents.split('\n').filter(line => line.trim());
-            if (lines.length < 2) throw new Error('CSV file is empty or has no data rows');
-
-            // Parsing CSV with support for quoted fields
-            const parseCSVLine = line => {
-              const result = [];
-              let current = '';
-              let inQuotes = false;
-              for (let char of line) {
-                if (char === '"') {
-                  inQuotes = !inQuotes;
-                } else if (char === ',' && !inQuotes) {
-                  result.push(current.trim());
-                  current = '';
-                } else {
-                  current += char;
-                }
-              }
-              result.push(current.trim());
-              return result;
-            };
-
-            const headers = parseCSVLine(lines[0]);
-            const requiredFields = ['StudentID', 'Attendance', 'AssignmentsSubmitted', 'CurrentMarksOutOf75'];
-            const missingFields = requiredFields.filter(field => !headers.includes(field));
-
-            if (missingFields.length > 0) {
-              this.showFeedback('processingResults', `Missing required fields: ${missingFields.join(', ')}`, 'error');
-              return;
-            }
-
-            const students = [];
-            let errorCount = 0;
-
-            for (let i = 1; i < lines.length; i++) {
-              try {
-                if (!lines[i].trim()) continue;
-                const values = parseCSVLine(lines[i]);
-                const student = {};
-                headers.forEach((header, j) => {
-                  student[header] = values[j] || '';
-                });
-
-                let attendance = parseFloat(student['Attendance'] || 0);
-                let assignments = parseFloat(student['AssignmentsSubmitted'] || 0);
-                let currentMarks = parseFloat(student['CurrentMarksOutOf75'] || 0);
-
-                if (isNaN(attendance) || attendance < 0 || attendance > 100) {
-                  console.warn(`Invalid attendance for ${student.StudentID}: ${student.Attendance}`);
-                  attendance = 0;
-                }
-                if (isNaN(assignments) || assignments < 0 || assignments > 5) {
-                  console.warn(`Invalid assignments for ${student.StudentID}: ${student.AssignmentsSubmitted}`);
-                  assignments = 0;
-                }
-                if (isNaN(currentMarks) || currentMarks < 0 || currentMarks > 75) {
-                  console.warn(`Invalid current marks for ${student.StudentID}: ${student.CurrentMarksOutOf75}`);
-                  currentMarks = 0;
-                }
-
-                students.push({ ...student, Attendance: attendance, AssignmentsSubmitted: assignments, CurrentMarksOutOf75: currentMarks });
-              } catch (error) {
-                errorCount++;
-                console.error(`Error processing line ${i + 1}: ${error}`);
-              }
-            }
-
-            const processedStudents = students.map(student => {
-              const attendance = parseFloat(student['Attendance']);
-              const assignments = parseFloat(student['AssignmentsSubmitted']);
-              const currentMarks = parseFloat(student['CurrentMarksOutOf75']);
-
-              const evalResult = this.evaluateSessional(attendance, assignments, currentMarks);
-
-              if (!this.marksData[student.StudentID]) {
-                this.marksData[student.StudentID] = {};
-              }
-              this.marksData[student.StudentID]['Sessional Breakdown'] = {
-                attendance: evalResult.attendanceMarks,
-                assignments: evalResult.assignmentMarks,
-                bonus: evalResult.upgradeBonus,
-                sessional: evalResult.totalSessional,
-                total: evalResult.totalWithSessional,
-                grade: evalResult.newGrade
-              };
-
-              return {
-                ...student,
-                AttendanceMarks: evalResult.attendanceMarks,
-                AssignmentMarks: evalResult.assignmentMarks,
-                UpgradeBonus: evalResult.upgradeBonus,
-                TotalSessional: evalResult.totalSessional,
-                FinalTotal: evalResult.totalWithSessional,
-                PreviousGrade: evalResult.currentGrade,
-                UpgradedGrade: evalResult.newGrade
-              };
-            });
-
-            processedStudents.sort((a, b) => b.FinalTotal - a.FinalTotal);
-
-            const topStudentsList = document.getElementById('topStudentsList');
-            topStudentsList.innerHTML = '<h4>Top 5 Students:</h4>';
-            processedStudents.slice(0, 5).forEach((student, index) => {
-              const div = document.createElement('div');
-              div.innerHTML = `
-                <p><strong>${index + 1}. ${student.StudentID}</strong></p>
-                <p>Final Marks: ${student.FinalTotal}, Grade: ${student.UpgradedGrade}</p>
-                <hr>
-              `;
-              topStudentsList.appendChild(div);
-            });
-
-            this.marksData.processedStudents = processedStudents;
-            this.saveMarksToStorage();
-            this.showFeedback('processingResults', `Processed ${students.length} student records (${errorCount} errors).`);
-          } catch (error) {
-            this.showFeedback('processingResults', `Error processing CSV file: ${error.message}`, 'error');
-          }
-        };
-
-        reader.onerror = () => this.showFeedback('processingResults', 'Error reading file.', 'error');
-        reader.readAsText(file);
-      },
-
-      // Updating marks for a student
-      updateMarks() {
-        const studentId = document.getElementById('updateStudentId').value.trim();
-        const subject = document.getElementById('updateSubject').value.trim();
-        const marks = parseInt(document.getElementById('updateMarks').value);
-
-        if (!studentId || !subject || isNaN(marks) || marks < 0 || marks > 100) {
-          this.showFeedback('updateMarksFeedback', 'Please fill in all fields correctly.', 'error');
-          return;
-        }
-
-        // Check if student exists in processedStudents
-        const studentExists = this.marksData.processedStudents?.some(student => student.StudentID === studentId);
-        if (!studentExists) {
-          this.showFeedback('updateMarksFeedback', `Student ID ${studentId} not found. Please process a CSV file first.`, 'error');
-          return;
-        }
-
-        if (!this.marksData[studentId]) this.marksData[studentId] = {};
-        this.marksData[studentId][subject] = marks;
-        this.saveMarksToStorage();
-        this.showFeedback('updateMarksFeedback', `Marks updated for ${studentId} in ${subject}.`);
-        document.getElementById('manageStudentsView').querySelectorAll('input').forEach(input => (input.value = ''));
-      },
-
-      // Generating performance report
-      generateReport() {
-        if (!this.marksData.processedStudents || this.marksData.processedStudents.length === 0) {
-          this.showFeedback('reportResults', 'No student data available. Please process a CSV file first.', 'error');
-          return;
-        }
-
-        const students = this.marksData.processedStudents;
-        const totalStudents = students.length;
-        const averageMarks = (students.reduce((sum, student) => sum + parseFloat(student.FinalTotal), 0) / totalStudents).toFixed(2);
-        const gradeDistribution = { 10: 0, 9: 0, 8: 0, 7: 0, 6: 0, 5: 0, F: 0 };
-        students.forEach(student => {
-          gradeDistribution[student.UpgradedGrade]++;
-        });
-
-        const reportDiv = document.getElementById('reportResults');
-        reportDiv.innerHTML = `
-          <h4>Performance Report</h4>
-          <table style="width: 100%; border-collapse: collapse; margin-top: 10px; background: #f8f9fa; padding: 1rem; border-radius: 5px;">
-            <tr style="border-bottom: 1px solid #ccc;">
-              <th style="padding: 8px; text-align: left;">Metric</th>
-              <th style="padding: 8px; text-align: left;">Value</th>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Total Students</td>
-              <td style="padding: 8px;">${totalStudents}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Average Final Marks</td>
-              <td style="padding: 8px;">${averageMarks}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade 10</td>
-              <td style="padding: 8px;">${gradeDistribution[10]} students</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade 9</td>
-              <td style="padding: 8px;">${gradeDistribution[9]} students</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade 8</td>
-              <td style="padding: 8px;">${gradeDistribution[8]} students</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade 7</td>
-              <td style="padding: 8px;">${gradeDistribution[7]} students</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade 6</td>
-              <td style="padding: 8px;">${gradeDistribution[6]} students</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade 5</td>
-              <td style="padding: 8px;">${gradeDistribution[5]} students</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px;">Grade F</td>
-              <td style="padding: 8px;">${gradeDistribution['F']} students</td>
-            </tr>
-          </table>
-        `;
-      },
-
-      // Searching students by StudentID
-      searchStudents() {
-        const searchInput = document.getElementById('searchStudentId').value.trim().toLowerCase();
-        const resultsDiv = document.getElementById('searchResults');
-
-        if (!this.marksData.processedStudents || this.marksData.processedStudents.length === 0) {
-          resultsDiv.innerHTML = '<p class="error">No student data available. Please process a CSV file first.</p>';
-          return;
-        }
-
-        const filteredStudents = this.marksData.processedStudents.filter(student =>
-          student.StudentID.toLowerCase().includes(searchInput)
-        );
-
-        if (filteredStudents.length === 0) {
-          resultsDiv.innerHTML = '<p class="error">No students found matching the search criteria.</p>';
-          return;
-        }
-
-        resultsDiv.innerHTML = `
-          <h4>Search Results</h4>
-          <table style="width: 100%; border-collapse: collapse; margin-top: 10px; background: #f8f9fa; padding: 1rem; border-radius: 5px;">
-            <tr style="border-bottom: 1px solid #ccc;">
-              <th style="padding: 8px; text-align: left;">Student ID</th>
-              <th style="padding: 8px; text-align: left;">Attendance (%)</th>
-              <th style="padding: 8px; text-align: left;">Assignments (out of 5)</th>
-              <th style="padding: 8px; text-align: left;">Current Marks (out of 75)</th>
-              <th style="padding: 8px; text-align: left;">Final Total</th>
-              <th style="padding: 8px; text-align: left;">Grade</th>
-            </tr>
-            ${filteredStudents.map(student => `
-              <tr>
-                <td style="padding: 8px;">${student.StudentID}</td>
-                <td style="padding: 8px;">${student.Attendance}</td>
-                <td style="padding: 8px;">${student.AssignmentsSubmitted}</td>
-                <td style="padding: 8px;">${student.CurrentMarksOutOf75}</td>
-                <td style="padding: 8px;">${student.FinalTotal}</td>
-                <td style="padding: 8px;">${student.UpgradedGrade}</td>
-              </tr>
-            `).join('')}
-          </table>
-        `;
-      },
-
-      // Exporting processed grades as CSV
-      exportProcessedGrades() {
-        if (!this.marksData.processedStudents || this.marksData.processedStudents.length === 0) {
-          this.showFeedback('exportResults', 'No student data available to export. Please process a CSV file first.', 'error');
-          return;
-        }
-
-        let csvContent = 'data:text/csv;charset=utf-8,';
-        const headers = Object.keys(this.marksData.processedStudents[0]);
-        csvContent += headers.join(',') + '\r\n';
-
-        this.marksData.processedStudents.forEach(student => {
-          csvContent += headers.map(header => `"${student[header]}"`).join(',') + '\r\n';
-        });
-
-        const encodedUri = encodeURI(csvContent);
-        const link = document.createElement('a');
-        link.setAttribute('href', encodedUri);
-        link.setAttribute('download', 'student_grades_processed.csv');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        this.showFeedback('exportResults', `Exported ${this.marksData.processedStudents.length} student records.`);
-      }
-    };
-
-    // Initializing the dashboard on page load
-    document.addEventListener('DOMContentLoaded', () => Dashboard.init());
-  </script>
+  <!-- Modular Vanilla JS Engines -->
+  <script src="js/storage.js"></script>
+  <script src="js/evaluator.js"></script>
+  <script src="js/csv.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/dashboard.js"></script>
 </body>
 </html>
